@@ -1,7 +1,7 @@
 name: Python regression tests
 on:
   push:
-    branches: [main, v7-progress-resume-preferences, v8-durable-checkpoints, v10-continuous-search]
+    branches: [main, v7-progress-resume-preferences, v8-durable-checkpoints, v10-continuous-search, v11-local-one-command]
   pull_request:
     branches: [main]
 jobs:
