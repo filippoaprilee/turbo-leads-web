@@ -179,7 +179,7 @@ class JobManager:
             # Cartelle per utente: ricerche uguali di utenti diversi non si sovrascrivono.
             user_slug = hashlib.sha256(user.encode()).hexdigest()[:12]
             search_categories = core.search_variants(categories, depth)
-            deep_local = len(cities) == 1 and len(categories) == 1
+            deep_local = depth == 'Approfondita' and len(cities) == 1 and len(categories) == 1
             base, dest = core.make_plan(cities, search_categories, f'web_{user_slug}_{depth.lower()}_p{pages}')
             job = Job(user=user, id=dest.stem, name=dest.stem,
                       base=base, dest=dest, categories=categories,
@@ -474,19 +474,17 @@ settings.collect_details = os.environ.get('TURBO_DETAILS') == '1'
 raise SystemExit(engine.run(settings))
 ''', encoding='utf-8')
         environment = dict(os.environ, TURBO_DETAILS='0' if job.depth == 'Veloce' else '1')
-        start_time = time.monotonic()
-        # Gruppi consecutivi e un limite di durata: lo stato rimane riprendibile.
-        max_groups = 6
-        time_budget_seconds = 10 * 60
+        # Continua tutti i gruppi finché il piano è esaurito, senza un
+        # limite di durata artificiale. Stop manuale e protezioni del motore
+        # rimangono attivi. Non ripetere automaticamente richieste bloccate.
+        round_no = 0
         previous_done = completed_queries(job.base)
         last_checkpoint = time.monotonic()
         last_checkpoint_done = previous_done
         exit_code = 0
         no_progress = False
 
-        for round_no in range(max_groups):
-            if job.cancel.is_set() or previous_done >= job.search_count:
-                break
+        while not job.cancel.is_set() and previous_done < job.search_count:
             with job.lock:
                 job.status = ('Ricerca in corso — '
                               f'{previous_done:,}/{job.search_count:,} ricerche completate')
@@ -537,8 +535,7 @@ raise SystemExit(engine.run(settings))
                 no_progress = True
                 break
             previous_done = current_done
-            if time.monotonic() - start_time >= time_budget_seconds:
-                break
+            round_no += 1
 
         # La ricerca a griglia si esegue solo quando è stata completata la
         # ricerca generale per una singola città e una singola categoria.
@@ -598,7 +595,7 @@ raise SystemExit(engine.run(settings))
             elif completed >= job.search_count:
                 job.status = 'Ricerca generale completata'
             else:
-                job.status = 'Sessione terminata: ricerca ancora da continuare'
+                job.status = 'Ricerca incompleta: controlla lo stato del motore'
 
 
     def _update(self, job: Job, raw: Path, rejected: Path | None):
