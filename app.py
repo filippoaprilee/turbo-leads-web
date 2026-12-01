@@ -32,7 +32,7 @@ st.markdown('''<style>
 
 
 @st.cache_resource
-def manager(cache_schema_version: int = 10) -> JobManager:
+def manager(cache_schema_version: int = 11) -> JobManager:
     return JobManager()
 
 
@@ -272,11 +272,11 @@ m2.metric('Ricerche previste', len(selected)*len(variants))
 if len(selected)==1 and len(categories)==1:
     st.info('Ricerca locale approfondita: dopo i risultati generali saranno esplorate anche diverse zone della città. I risultati saranno unificati.')
 elif selected:
-    st.caption('Su aree molto estese il sistema procede per gruppi: sul piano gratuito non può completare tutta Italia in un unico avvio.')
+    st.caption('Il programma passa automaticamente al gruppo successivo fino a completare il piano. Non devi riavviarlo a ogni gruppo.')
 if category_error:
     st.warning(category_error)
 if len(selected)*len(variants) > 2000:
-    st.info('Piano ampio: esegui più lotti piccoli. La modalità gratuita non garantisce che l’app continui a elaborare se il server viene sospeso.')
+    st.info('Ricerca estesa: procede automaticamente fino alla fine del piano, finché il server è disponibile. In caso di sospensione o blocco delle richieste potrai riprendere dal backup.')
 
 
 st.subheader('Salva le tue preferenze')
@@ -377,7 +377,7 @@ def live_job():
     b.metric('Risultati grezzi', raw_count)
     c.metric('Esclusi a fine lotto', rejected)
     if not done:
-        st.caption('La raccolta prosegue sul server. Puoi scaricare il CSV parziale.')
+        st.caption('La raccolta procede automaticamente. Puoi scaricare il CSV parziale senza fermarla.')
         if st.button('Interrompi ricerca', key='stop_running'):
             manager().stop(user)
             st.rerun(scope='fragment')
