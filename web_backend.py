@@ -147,6 +147,8 @@ class Job:
 
 
 class JobManager:
+    allow_unlimited_batch = False
+
     def __init__(self, archive: R2Archive | None = None,
                  storage: GitHubStorage | None = None):
         self.archive = archive
@@ -163,7 +165,8 @@ class JobManager:
                batch: int, workers: int, pages: int, filter_mode: str,
                depth: str = 'Equilibrata', exclude_chains: bool = True,
                extra_brands: list[str] | None = None) -> Job:
-        if not (1 <= batch <= MAX_SEARCHES and 1 <= workers <= MAX_WORKERS
+        valid_batch = (1 <= batch <= MAX_SEARCHES) or (self.allow_unlimited_batch and batch == 0)
+        if not (valid_batch and 1 <= workers <= MAX_WORKERS
                 and 1 <= pages <= MAX_PAGES and filter_mode in ('rigoroso', 'ampio')):
             raise ValueError('Impostazioni fuori dai limiti del piano gratuito.')
         if not cities or len(categories) < 1:
