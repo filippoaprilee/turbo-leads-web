@@ -137,3 +137,34 @@ Limite operativo: max 15 MB di backup compresso per piano. Il servizio
 gratuito puo' interrompere l'operazione prima del checkpoint seguente.
 GitHub conserva la cronologia dei commit e applica limiti di spazio/API.
 Non e' garantita la copertura completa delle schede Google Maps.
+
+
+## Ricerca continua (web e terminale)
+
+La ricerca web passa automaticamente al gruppo successivo, senza il vecchio limite di sei gruppi o dieci minuti. Si arresta a piano terminato, su richiesta, se il motore segnala un blocco protettivo oppure se non avanza. Streamlit Community Cloud può comunque sospendere o riavviare il processo; nessuna garanzia di esecuzione 24/7.
+
+Per eseguire sul Mac, clonare il branch main e installare requirements.txt in un virtualenv:
+
+```bash
+git clone --branch main https://github.com/filippoaprilee/turbo-leads-web.git
+cd turbo-leads-web
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+caffeinate -i .venv/bin/python turbo_locale.py --categoria 'autonoleggio,agenzia di noleggio moto,agenzia di noleggio scooter' --escludi 'Avis,Hertz,Europcar,Locauto,Sixt'
+```
+
+Senza filtri geografici si seleziona tutta Italia. Si possono usare --province LE,BR oppure --regioni Lombardia,Veneto oppure --comuni 'Lecce (LE), Milano (MI)'. Il CSV viene aggiornato in risultati/ e SQLite si conserva in stato/. Non eliminare queste cartelle. Non avviare due processi per lo stesso piano.
+
+Per usare un profilo JSON esportato dal sito:
+
+```bash
+caffeinate -i .venv/bin/python turbo_locale.py --profilo ~/Downloads/turbo_leads_preferenze.json
+```
+
+Per importare un backup ZIP del sito (usare lo stesso username):
+
+```bash
+caffeinate -i .venv/bin/python turbo_locale.py --utente pipps --ripristina ~/Downloads/backup.zip
+```
+
+Per proseguire una ricerca locale interrotta: ripetere lo stesso comando, oppure usare --riprendi (con --utente pipps se il piano appartiene a quell'utente). Ctrl+C richiede l'arresto e il salvataggio dei dati disponibili. Caffeinate impedisce lo stop automatico per inattività durante l'esecuzione, ma non lo spegnimento o la sospensione manuale. I risultati restano locali. La copertura delle fonti non è garantita, e occorre rispettare condizioni d'uso e limiti di accesso delle fonti.
