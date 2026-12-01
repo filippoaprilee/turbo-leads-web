@@ -38,6 +38,13 @@ class LocalTests(unittest.TestCase):
         self.assertEqual(config['filter_mode'], 'rigoroso')
         self.assertEqual(config['batch'], 0)
 
+    def test_rental_brand_variations(self):
+        for name, brand in [('Sicily by Car Lecce','sicilybycar'),
+                            ('Galdieri Rent Roma','galdierirent'),
+                            ('Facile Rent Milano','facilerent')]:
+            self.assertFalse(core.brand_verdict({'name':name},True,[brand])[0])
+        self.assertTrue(core.brand_verdict({'name':'Autonoleggio Salento'},True,['sicilybycar'])[0])
+
     def test_unlimited_batch_allowed_only_locally(self):
         from web_backend import JobManager
         config = dict(user='locale', cities=[dict(name='Lecce',prov='LE')],
