@@ -483,6 +483,7 @@ raise SystemExit(engine.run(settings))
         last_checkpoint_done = previous_done
         exit_code = 0
         no_progress = False
+        provider_stopped = False
 
         while not job.cancel.is_set() and previous_done < job.search_count:
             with job.lock:
@@ -505,6 +506,7 @@ raise SystemExit(engine.run(settings))
                     f'{time.strftime("%F %T")} | gia concluse {previous_done} ---\n'.encode()
                 )
                 logfile.flush()
+                log_offset = logfile.tell()
                 job.process = subprocess.Popen(
                     cmd, cwd=core.ENGINE, stdout=logfile,
                     stderr=subprocess.STDOUT, env=environment
@@ -524,12 +526,17 @@ raise SystemExit(engine.run(settings))
                         last_checkpoint = time.monotonic()
                         last_checkpoint_done = completed_queries(job.base)
                 exit_code = job.process.wait()
+            # L'upstream può terminare con codice 0 anche se ha fermato la
+            # raccolta per un blocco del servizio: non riavviare quel motore.
+            with job.log_file.open('rb') as recent_log:
+                recent_log.seek(max(log_offset, job.log_file.stat().st_size - 65536))
+                provider_stopped = b'HALTING RUN:' in recent_log.read()
             self._update(job, raw, rejected=None)
             self._checkpoint(job)
             last_checkpoint = time.monotonic()
             current_done = completed_queries(job.base)
             last_checkpoint_done = current_done
-            if exit_code != 0 or job.cancel.is_set():
+            if exit_code != 0 or job.cancel.is_set() or provider_stopped:
                 break
             if current_done <= previous_done:
                 no_progress = True
@@ -539,7 +546,7 @@ raise SystemExit(engine.run(settings))
 
         # La ricerca a griglia si esegue solo quando è stata completata la
         # ricerca generale per una singola città e una singola categoria.
-        if (job.deep_local and not job.cancel.is_set() and exit_code == 0
+        if (job.deep_local and not job.cancel.is_set() and exit_code == 0 and not provider_stopped
                 and completed_queries(job.base) >= job.search_count):
             city = job.selected_cities[0]
             category = job.categories[0]
@@ -589,6 +596,9 @@ raise SystemExit(engine.run(settings))
                 job.status = 'Ricerca interrotta per errore'
                 job.error = (job.log_file.read_text(encoding='utf-8', errors='replace')[-1200:]
                              if job.log_file.exists() else 'Consulta il log')
+            elif provider_stopped:
+                job.status = 'Ricerca sospesa dal motore: risultati salvati'
+                job.error = 'Il motore ha segnalato un arresto protettivo. Controlla il log prima di riprendere.'
             elif no_progress and completed < job.search_count:
                 job.status = 'Nessun avanzamento: possibile blocco o errore delle richieste'
                 job.error = 'Controlla il log tecnico. Non sono state completate nuove ricerche.'
