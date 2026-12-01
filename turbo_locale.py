@@ -13,13 +13,13 @@ import turbo_scraper as core
 from web_backend import JobManager, build_categories, completed_queries, parse_geography, select_geography
 
 # Più lavoro per ogni avvio del motore, senza aumentare la frequenza delle richieste.
-PROFILES = {'Approfondita': (250, 2, 10), 'Equilibrata': (250, 2, 5), 'Veloce': (250, 2, 2)}
+PROFILES = {'Approfondita': (0, 2, 10), 'Equilibrata': (0, 2, 5), 'Veloce': (0, 2, 2)}
 DEFAULT_PROFILE = {
     'p_geo': 'Tutta Italia', 'p_zones': [], 'p_regions': [], 'p_provs': [],
     'p_cities': [], 'p_limit': 0, 'p_allfit': False, 'p_presets': [],
-    'p_manual': 'autonoleggio',
+    'p_manual': 'autonoleggio, agenzia di noleggio auto, agenzia di noleggio moto, agenzia di noleggio scooter',
     'p_depth': 'Approfondita', 'p_exclude': True,
-    'p_custom': '',
+    'p_custom': 'hertz, europcar, avis, locauto, maggiore, sicilybycar, guglielmirent, galdierirent, facilerent, noleggiare, sixt, National Car Rental',
     'p_uncertain': False,
 }
 PROFILE_FILE = core.ROOT / 'preferenze_locale.json'
@@ -32,14 +32,16 @@ def default_profile():
     return DEFAULT_PROFILE.copy()
 
 class LocalJobManager(JobManager):
-    """Riduce il costo locale: niente rilettura e riscrittura completa ogni 4 secondi."""
+    """Una singola coda, export periodici e stato SQLite sul disco locale."""
+    allow_unlimited_batch = True
     def __init__(self):
         super().__init__()
         self._last_export = 0.0
 
     def _update(self, job, raw, rejected):
         now = time.monotonic()
-        if rejected is None and self._last_export and now - self._last_export < 30:
+        interval = min(120, 30 + (job.raw_count // 10000) * 15)
+        if rejected is None and self._last_export and now - self._last_export < interval:
             return
         database = job.base / 'progress.sqlite3'
         # Il DB è la fonte autorevole, inclusi i dettagli aggiornati.
@@ -133,10 +135,11 @@ def main(argv=None):
         config = config_from_profile(default_profile())
     if not config['cities']:
         parser.error('Nessun comune corrisponde ai filtri.')
-    config['batch'] = 250
+    config['batch'] = 0
     print('Categorie: ' + ', '.join(config['categories']), flush=True)
     print('Modalità: ' + config['depth'] + ' | Filtro: ' + config['filter_mode'], flush=True)
     print('Marchi esclusi: ' + ', '.join(config['extra_brands']), flush=True)
+    print('Ricerca continua: tutte le ricerche in coda, senza lotti manuali.', flush=True)
     if args.piano:
         print(f"Comuni: {len(config['cities'])} | Ricerche: {len(config['cities']) * len(core.search_variants(config['categories'], config['depth']))}")
         return 0
@@ -151,7 +154,9 @@ def main(argv=None):
         try:
             with job.lock:
                 done, status, found = job.done, job.status, job.found
-            print(f'{completed_queries(job.base)}/{job.search_count} ricerche | {found} attività | {status}', flush=True)
+            completed = min(completed_queries(job.base), job.search_count)
+            percentage = 100 * completed / max(job.search_count, 1)
+            print(f'{percentage:.2f}% | {completed}/{job.search_count} ricerche | {found} attività | {status}', flush=True)
             if done:
                 break
             time.sleep(10)

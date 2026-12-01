@@ -168,3 +168,21 @@ caffeinate -i .venv/bin/python turbo_locale.py --utente pipps --ripristina ~/Dow
 ```
 
 Per proseguire una ricerca locale interrotta: ripetere lo stesso comando, oppure usare --riprendi (con --utente pipps se il piano appartiene a quell'utente). Ctrl+C richiede l'arresto e il salvataggio dei dati disponibili. Caffeinate impedisce lo stop automatico per inattività durante l'esecuzione, ma non lo spegnimento o la sospensione manuale. I risultati restano locali. La copertura delle fonti non è garantita, e occorre rispettare condizioni d'uso e limiti di accesso delle fonti.
+
+
+## Avvio locale pronto all'uso (Mac)
+
+Scarica il ZIP del branch main da GitHub, estrailo e apri Terminale. È sufficiente Python 3.11 o superiore (consigliato Python 3.12 da python.org). Non servono Git, Docker, Streamlit, token o account cloud per usare la modalità locale.
+
+```bash
+cd "$HOME/Downloads/turbo-leads-web-main"
+bash avvia.command
+```
+
+Il launcher prepara automaticamente l'ambiente Python e installa le dipendenze gratuite alla prima esecuzione. Impedisce la sospensione automatica per inattività durante il lavoro con caffeinate su macOS. Il motore elabora tutte le ricerche pendenti in un'unica coda, senza limite di lotti; resta soggetto alle protezioni della fonte, allo stop manuale, alla rete e ai limiti del computer. Le richieste non vengono accelerate aggirando tali protezioni.
+
+Profilo iniziale: tutta Italia, ricerca Approfondita, categorie autonoleggio, agenzia di noleggio auto, agenzia di noleggio moto e agenzia di noleggio scooter, esclusione delle catene e dei marchi Hertz, Europcar, Avis, Locauto, Maggiore, Sicilybycar, Guglielmirent, Galdierirent, Facilerent, Noleggiare, Sixt e National Car Rental. Filtro rigoroso; nessun recupero email. Sono le preferenze ricostruite dalla configurazione riportata in chat, non una lettura diretta del sito. Se esiste un profilo JSON esportato dal sito nella cartella Downloads o un file preferenze_locale.json nella cartella del programma, viene usato al posto del profilo iniziale per i nuovi piani.
+
+Ripeti lo stesso comando per riprendere l'ultimo piano. Per visualizzare il piano senza richieste, usa `bash avvia.command --piano`. Per importare un backup portatile del sito, usa `bash avvia.command --utente pipps --ripristina /percorso/backup.zip` e riprendi con `bash avvia.command --utente pipps`. Per leggere un profilo differente, usa `bash avvia.command --profilo /percorso/profilo.json`.
+
+Il CSV viene aggiornato periodicamente dalla fonte SQLite (intervallo adattivo 30-120 secondi), e integralmente al termine; risultati e stato rimangono nelle cartelle risultati/ e stato/. Ctrl+C chiede di interrompere e salvare. Non eliminare queste cartelle. Non spegnere il Mac durante la ricerca. Per cambiare le preferenze iniziali senza cancellare lo stato, usa --nuova oppure --profilo. L'eventuale completamento del piano non dimostra che tutte le aziende esistenti siano state trovate.

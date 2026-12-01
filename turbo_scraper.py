@@ -207,6 +207,17 @@ def search_variants(categories: list[str], depth: str) -> list[str]:
     return result
 
 
+# Varianti ortografiche per i marchi di noleggio esplicitamente selezionati.
+# Non si escludono parole generiche o sigle aggiuntive per inferenza.
+RENTAL_BRAND_VARIANTS = {
+    'sicilybycar': ('sicily by car', 'sicily-by-car'),
+    'guglielmirent': ('guglielmi rent',),
+    'galdierirent': ('galdieri rent',),
+    'facilerent': ('facile rent',),
+    'locauto': ('loc auto',),
+    'europcar': ('europ car',),
+}
+
 def brand_verdict(row: dict, exclude_chains: bool = True,
                   extra_brands: list[str] | None = None) -> tuple[bool, str]:
     """Controlla solo nomi di marchi noti o esplicitamente inseriti."""
@@ -215,7 +226,8 @@ def brand_verdict(row: dict, exclude_chains: bool = True,
     name = normalize_label(row.get('name') or '')
     brands = (DEFAULT_BRANDS if exclude_chains else ()) + tuple(extra_brands or ())
     for brand in brands:
-        if has_phrase(name, brand):
+        aliases = RENTAL_BRAND_VARIANTS.get(normalize_label(brand).replace(' ', ''), ())
+        if any(has_phrase(name, term) for term in (brand, *aliases)):
             return False, f'Catena/marchio escluso: {brand}'
     return True, 'Nessun marchio escluso riconosciuto'
 
