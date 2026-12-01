@@ -1,7 +1,6 @@
 """TURBO Leads: esecuzione locale continua, stesso backend del sito."""
 from __future__ import annotations
 import argparse
-import csv
 import fcntl
 import hashlib
 import json
@@ -18,10 +17,10 @@ PROFILES = {'Approfondita': (250, 2, 10), 'Equilibrata': (250, 2, 5), 'Veloce': 
 DEFAULT_PROFILE = {
     'p_geo': 'Tutta Italia', 'p_zones': [], 'p_regions': [], 'p_provs': [],
     'p_cities': [], 'p_limit': 0, 'p_allfit': False, 'p_presets': [],
-    'p_manual': 'autonoleggio, agenzia di noleggio auto, agenzia di noleggio moto, agenzia di noleggio scooter',
+    'p_manual': 'autonoleggio',
     'p_depth': 'Approfondita', 'p_exclude': True,
-    'p_custom': 'hertz, europcar, avis, locauto, maggiore, sicilybycar, guglielmirent, galdierirent, facilerent, noleggiare, sixt, National Car Rental',
-    'p_uncertain': True,
+    'p_custom': '',
+    'p_uncertain': False,
 }
 PROFILE_FILE = core.ROOT / 'preferenze_locale.json'
 
@@ -101,7 +100,7 @@ def main(argv=None):
     source.add_argument('--riprendi', action='store_true', help='Continua l’ultimo piano locale salvato')
     source.add_argument('--ripristina', type=Path, help='ZIP completo esportato dal sito')
     source.add_argument('--categoria', help='Categorie separate da virgola, oppure TUTTE per fitness')
-    parser.add_argument('--utente', default='pipps', help='Per importare un backup, stesso username del sito')
+    parser.add_argument('--utente', default='locale', help='Per importare un backup, stesso username del sito')
     parser.add_argument('--comuni', default='', help='Comuni nel formato Lecce (LE), Milano (MI)')
     parser.add_argument('--province', default='', help='Sigle separate da virgola, es. LE,BR')
     parser.add_argument('--regioni', default='', help='Regioni separate da virgola')
