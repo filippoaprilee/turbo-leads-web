@@ -1,6 +1,7 @@
 """TURBO Leads: esecuzione locale continua, stesso backend del sito."""
 from __future__ import annotations
 import argparse
+import hashlib
 import json
 import sys
 import time
@@ -39,6 +40,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description='Ricerca continua locale, CSV e SQLite persistenti.')
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument('--profilo', type=Path, help='JSON esportato dal sito')
+    source.add_argument('--riprendi', action='store_true', help='Continua l’ultimo piano locale salvato')
     source.add_argument('--ripristina', type=Path, help='ZIP completo esportato dal sito')
     source.add_argument('--categoria', help='Categorie separate da virgola, oppure TUTTE per fitness')
     parser.add_argument('--utente', default='locale', help='Per importare un backup, stesso username del sito')
@@ -51,7 +53,10 @@ def main(argv=None):
     parser.add_argument('--modalita', choices=list(PROFILES), default='Approfondita')
     args = parser.parse_args(argv)
     manager = JobManager()
-    if args.ripristina:
+    state_file = core.STATE / ('piano_locale_' + hashlib.sha256(args.utente.encode()).hexdigest()[:16] + '.json')
+    if args.riprendi:
+        config = json.loads(state_file.read_text(encoding='utf-8'))
+    elif args.ripristina:
         previous, _ = manager.restore_portable_backup(args.utente, args.ripristina.read_bytes())
         config = config_from_job(previous)
     elif args.profilo:
@@ -67,6 +72,10 @@ def main(argv=None):
         config = config_from_profile(profile)
     if not config['cities']:
         parser.error('Nessun comune corrisponde ai filtri.')
+    core.STATE.mkdir(parents=True, exist_ok=True)
+    state_file_tmp = state_file.with_suffix('.tmp')
+    state_file_tmp.write_text(json.dumps(config, ensure_ascii=False), encoding='utf-8')
+    state_file_tmp.replace(state_file)
     job = manager.submit(user=args.utente, **config)
     print(f'Piano: {job.n_cities} comuni, {job.search_count} ricerche.\nCSV: {job.dest}\nCtrl+C per interrompere e salvare.', flush=True)
     interrupted = False
