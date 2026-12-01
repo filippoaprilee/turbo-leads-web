@@ -22,7 +22,37 @@ class LocalTests(unittest.TestCase):
         self.assertEqual(config['extra_brands'],['Avis','Hertz'])
         self.assertEqual(config['cities'][0]['name'],'Lecce')
         self.assertEqual(config['filter_mode'],'ampio')
-        self.assertEqual(config['batch'],250)
+        self.assertEqual(config['batch'],0)
+
+    def test_default_rental_profile(self):
+        dataset = [{'nome':'Lecce','provincia':{'sigla':'LE','nome':'Lecce'},
+                    'regione':{'nome':'Puglia'},'zona':{'nome':'Sud'},'popolazione':1}]
+        with mock.patch.object(core,'get_dataset',return_value=dataset):
+            config = local.config_from_profile(local.DEFAULT_PROFILE)
+        self.assertEqual(len(config['categories']), 4)
+        self.assertEqual(len(core.search_variants(config['categories'], config['depth'])), 6)
+        self.assertIn('agenzia di noleggio scooter', config['categories'])
+        self.assertIn('National Car Rental', config['extra_brands'])
+        self.assertEqual(len(config['extra_brands']), 12)
+        self.assertTrue(config['exclude_chains'])
+        self.assertEqual(config['filter_mode'], 'rigoroso')
+        self.assertEqual(config['batch'], 0)
+
+    def test_unlimited_batch_allowed_only_locally(self):
+        from web_backend import JobManager
+        config = dict(user='locale', cities=[dict(name='Lecce',prov='LE')],
+                      categories=['autonoleggio'], batch=0, workers=2, pages=10,
+                      filter_mode='rigoroso', depth='Approfondita')
+        with self.assertRaises(ValueError):
+            JobManager().submit(**config)
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)/'state'
+            base.mkdir()
+            with mock.patch.object(core,'make_plan',return_value=(base, Path(td)/'out.csv')), \
+                 mock.patch('web_backend.threading.Thread') as thread:
+                job = local.LocalJobManager().submit(**config)
+                self.assertEqual(job.batch, 0)
+                thread.return_value.start.assert_called_once()
 
     def test_export_prefers_sqlite_and_throttles(self):
         with tempfile.TemporaryDirectory() as td:
